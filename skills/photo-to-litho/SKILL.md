@@ -26,15 +26,25 @@ retry with a sharper `--extra`, or skip cleaning.
   If the faces or text are mush in the simulation, they will be mush in the print: crop tighter and try again.
   Watch the sky: colour steps show as bands (the first print had one).
 
-## 4. Generate
-Snapmaker Lab colour lithophane generator, **Frame Style**, with `*-litho.png`. Download the 3MF into
-`projects/<name>/src/`. Check you got Frame Style (not Light Box) and the right photo (render the white part).
-(An in-house generator is planned: see `docs/findings/color-lithophane.md`.)
+## 4. Generate (in-house)
+`scripts/litho.py photo-litho.png out/<name> --grid 0.6 --dither [--lut lut.json] [--landscape]` writes
+cyan/magenta/yellow/white STLs (108 x 144 mm panel, up to 2.6 mm) and `preview.png`. Show the preview first.
+The print is viewed from its **smooth bed side** (the image is mirrored in the model on purpose).
+Dithering gives better colour but roughly doubles print time (0.6 mm grid: about 6 h vs 3.5 h).
+Fallback: Snapmaker Lab, Frame Style (coarser 0.8 mm colour, darkens with magenta).
+
+### Calibrate once per filament set
+1. `scripts/litho.py --swatch calibration/` and print it (U1, about 50 min).
+2. Photograph it smooth side to the camera on the lit LED board, room dimmed, exposure and white balance locked;
+   print `color-reference.pdf` and photograph it with the same settings.
+3. `scripts/litho-calibrate.py swatch.jpg calibration/swatch.json lut.json --chart chart.jpg --debug check.png`;
+   check that the red boxes sit inside the tiles. Then pass `--lut lut.json` to litho.py.
 
 ## 5. Slice and print (U1)
-Slice the generator's project, not rebuilt STLs (the colour parts overlap by design). On Orca 2.5.2, replace the
-3MF's start, end and change-filament gcode with a known-good U1 project's first (`chamber_cooling_mode` breaks it).
-Toolheads: cyan, magenta, yellow, white. About 2 h 20 min and 35 g for 104 x 140 mm. Start only on the user's word
+`u1-slice.py out.gcode cyan.stl:1 magenta.stl:2 yellow.stl:3 white.stl:4 --set layer_height=0.1
+--set initial_layer_print_height=0.2 --set sparse_infill_density=100% --set sparse_infill_pattern=rectilinear
+--set wall_generator=classic --set wall_loops=1 --set resonance_avoidance=0 --set prime_volume=20
+--set wipe_tower_x=20 --set wipe_tower_y=20` (tower off the panel, or slicing fails). About 36 g. Start only on the user's word
 (`u1-print` skill). The frame is a separate print (S1 or U1), upright with supports and a brim.
 
 ## 6. Look under light, then note

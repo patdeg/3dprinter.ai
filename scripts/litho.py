@@ -166,20 +166,24 @@ def preview(Tpix, s, wk, top):
 
 
 def swatch(outdir):
-    """Every c,m,y mix as a 6 mm tile at minimum white, plus a white-thickness ramp. Tile order in swatch.json."""
+    """Every c,m,y mix as a 6 mm tile at minimum white, plus a white-thickness ramp, inside a ring of four bright
+    corner markers (thin white) so a photo can be located automatically. Layout in swatch.json, read from the bed side."""
     mixes = combos(); cols = 8; tile, gap = 6.0, 1.0
-    rows = -(-len(mixes) // cols); pt = round((tile + gap) / VX); tt = round(tile / VX)
-    H, W = rows * pt + 2 * pt, cols * pt                                    # two extra rows: white ramp
+    rows = -(-len(mixes) // cols) + 2                                       # + two rows: white ramp
+    pt, tt = round((tile + gap) / VX), round(tile / VX)
+    H, W = (rows + 2) * pt, (cols + 2) * pt                                 # one empty cell ring for the markers
     cmy = np.zeros((H, W, 3), int); top = np.full((H, W), round(MAX / LH))
-    for k, m in enumerate(mixes):
-        r, c = divmod(k, cols); cmy[r * pt:r * pt + tt, c * pt:c * pt + tt] = m
-        top[r * pt:r * pt + tt, c * pt:c * pt + tt] = round((FRONT + N * LH + MIN_WHITE_BACK) / LH)
+    thin = round((FRONT + N * LH + MIN_WHITE_BACK) / LH)
+    def cell(r, c, h, m=(0, 0, 0)):
+        cmy[r * pt:r * pt + tt, c * pt:c * pt + tt] = m; top[r * pt:r * pt + tt, c * pt:c * pt + tt] = h
+    for r, c in ((0, 0), (0, cols + 1), (rows + 1, 0), (rows + 1, cols + 1)): cell(r, c, thin)
+    for k, m in enumerate(mixes): cell(1 + k // cols, 1 + k % cols, thin, m)
     steps = np.linspace(FRONT + N * LH + MIN_WHITE_BACK, MAX, 2 * cols)
-    for k, h in enumerate(steps):
-        r, c = divmod(k, cols); r += rows
-        top[r * pt:r * pt + tt, c * pt:c * pt + tt] = round(h / LH)
-    return cmy, top, {"cols": cols, "tile_mm": tile, "pitch_mm": tile + gap, "mixes": [list(m) for m in mixes],
-                      "white_ramp_mm": [round(float(h), 2) for h in steps], "border_mm": BORDER}
+    first_ramp_row = 1 + -(-len(mixes) // cols)
+    for k, h in enumerate(steps): cell(first_ramp_row + k // cols, 1 + k % cols, round(h / LH))
+    return cmy, top, {"cols": cols, "rows": rows, "tile_mm": tile, "pitch_mm": tile + gap, "mixes": [list(m) for m in mixes],
+                      "white_ramp_mm": [round(float(h), 2) for h in steps], "markers": "bright tiles in the 4 corner cells of a (rows+2) x (cols+2) grid",
+                      "view": "smooth (bed) side"}
 
 
 def main(a):

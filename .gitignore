@@ -1,0 +1,6 @@
+.env
+*.jpg
+*.gcode
+*.gcode.3mf
+__pycache__/
+printers/orca-profiles/

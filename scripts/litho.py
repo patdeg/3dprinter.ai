@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """In-house colour lithophane generator (CMY + white, backlit). Writes one STL per filament, aligned.
-  litho.py IMAGE OUTDIR [--landscape] [--grid 0.5] [--lut lut.json] [--dither [0-1]] [--smooth] [--size WxH] [--preview] [--bed-view]
+  litho.py IMAGE OUTDIR [--landscape] [--grid 0.5] [--lut lut.json] [--dither [0-1]] [--size WxH] [--preview] [--bed-view]
   litho.py --swatch OUTDIR                      calibration swatch with every C/M/Y layer mix
 Viewed from the relief side (LEDs behind the smooth bed face): the white relief in front blurs dither and grid into smooth
 tones, and print 1 looked clearly better that way. --bed-view mirrors the image to be read from the smooth face instead
@@ -55,24 +55,10 @@ def load_lut(path):
     return d["white_k"], {tuple(int(v) for v in k.split(",")): np.array(v) for k, v in d["mixes"].items()}
 
 
-def smooth_lut(lut):
-    """Per-layer transmittance per filament from the layer-to-layer ratios of the single-filament tiles, mixes as
-    products. Phone photos exaggerate the first layer and clip at 0/1, so the raw LUT has no light tints (blotchy skin)."""
-    t = {}
-    for i, name in enumerate(MATS[:3]):
-        v = np.array([lut[tuple(n if k == i else 0 for k in range(3))] for n in range(N + 1)])   # (N+1,3), row 0 = bare
-        t[name] = np.array(GUESS[name], float)
-        for ch in range(3):
-            ok = (v[1:, ch] > 0.02) & (v[1:, ch] < 0.98) & (v[:-1, ch] > 0.02) & (v[:-1, ch] < 0.98)  # both ends unclipped
-            if ok.any(): t[name][ch] = np.exp(np.median(np.log(v[1:, ch][ok] / v[:-1, ch][ok])))
-    return {cmy: t["cyan"] ** cmy[0] * t["magenta"] ** cmy[1] * t["yellow"] ** cmy[2] for cmy in combos()}, t
-
-
-def solve(img, grid, lut_path, dither, smooth=False):
+def solve(img, grid, lut_path, dither):
     """img: float sRGB (H,W,3) at VX per pixel. Returns per-voxel-column c,m,y layer counts and white top (layers).
     dither: Floyd-Steinberg error weight (0 off, 1 full); below 1 keeps neighbours from jumping between extremes."""
     wk, lut = load_lut(lut_path)
-    if smooth and lut_path: lut = smooth_lut(lut)[0]
     keys = list(lut); T = np.array([lut[k] for k in keys])                 # (K,3)
     lin = srgb_to_lin(img) * HIGHLIGHT                                    # never ask for bare white
     smin = np.exp(-wk * (MAX - FRONT - N * LH - MIN_WHITE_BACK))           # darkest the white back can make it
@@ -220,7 +206,7 @@ def main(a):
         lut = a[a.index("--lut") + 1] if "--lut" in a else None
         img = Image.open(src).convert("RGB").resize((round(w_mm / VX), round(h_mm / VX)), Image.LANCZOS)
         dither = float(a[a.index("--dither") + 1]) if "--dither" in a and a.index("--dither") + 1 < len(a) and not a[a.index("--dither") + 1].startswith("-") else float("--dither" in a)
-        cmy, top, Tpix, s, wk, hmm = solve(np.asarray(img, np.float64) / 255, grid, lut, dither, "--smooth" in a)
+        cmy, top, Tpix, s, wk, hmm = solve(np.asarray(img, np.float64) / 255, grid, lut, dither)
         preview(Tpix, s, wk, top).save(f"{outdir}/preview.png")
     bed = "--swatch" in a or "--bed-view" in a
     L = labels(cmy, top, round(BORDER / VX), bed)

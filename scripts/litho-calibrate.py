@@ -9,7 +9,7 @@ SWATCH_PHOTO: smooth side to the camera, on the LED board, room dimmed, exposure
 Each colour tile is divided by the plain-white tile (0,0,0): the camera's white balance cancels out."""
 import json, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 LIN = lambda x: np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
 
@@ -60,7 +60,7 @@ def auto_dark_corners(img):
 
 
 def read(photo, meta, corners=None, curve=None, debug=None):
-    img = Image.open(photo).convert("RGB")
+    img = ImageOps.exif_transpose(Image.open(photo)).convert("RGB")    # phones store rotation in EXIF
     w, h, rows = grid_size(meta)
     g = rectify(img, corners or auto_corners(img), w, h)
     a = np.asarray(g, np.float32) / 255
@@ -85,7 +85,7 @@ def read(photo, meta, corners=None, curve=None, debug=None):
 
 def build_lut(meta, mix, ramp):
     base = mix[[tuple(m) for m in meta["mixes"]].index((0, 0, 0))]
-    T = np.clip(mix / np.maximum(base, 1e-6), 0, 1.2)
+    T = np.clip(mix / np.maximum(base, 1e-6), 0, 1)                         # >1 is phone processing, not physics
     L = ramp @ np.array([0.2126, 0.7152, 0.0722]); hmm = np.array(meta["white_ramp_mm"])
     ok = L > max(L[0] * 0.01, 1e-4)                                          # skip tiles lost in camera noise
     k = -np.polyfit(hmm[ok] - hmm[0], np.log(L[ok] / L[0]), 1)[0]
@@ -131,7 +131,7 @@ def main(a):
     corners = None
     if "--corners" in a:
         v = [float(x) for x in a[a.index("--corners") + 1].split(",")]; corners = list(zip(v[0::2], v[1::2]))
-    curve = tone_curve(Image.open(a[a.index("--chart") + 1]).convert("RGB")) if "--chart" in a else None
+    curve = tone_curve(ImageOps.exif_transpose(Image.open(a[a.index("--chart") + 1])).convert("RGB")) if "--chart" in a else None
     mix, ramp = read(photo, meta, corners, curve, a[a.index("--debug") + 1] if "--debug" in a else None)
     lut = build_lut(meta, mix, ramp)
     json.dump(lut, open(out, "w"), indent=1)

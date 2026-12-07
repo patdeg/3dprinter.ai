@@ -60,6 +60,7 @@ def solve(img, grid, lut_path, dither):
     wk, lut = load_lut(lut_path)
     keys = list(lut); T = np.array([lut[k] for k in keys])                 # (K,3)
     lin = srgb_to_lin(img) * HIGHLIGHT                                    # never ask for bare white
+    smin = np.exp(-wk * (MAX - FRONT - N * LH - MIN_WHITE_BACK))           # darkest the white back can make it
     b = max(1, round(grid / VX)); H, W = lin.shape[:2]; hb, wb = -(-H // b), -(-W // b)
     pad = np.pad(lin, ((0, hb * b - H), (0, wb * b - W), (0, 0)), mode="edge")
     cell = pad.reshape(hb, b, wb, b, 3).mean((1, 3))                        # colour per grid cell
@@ -68,7 +69,7 @@ def solve(img, grid, lut_path, dither):
     for i in range(hb):                                                     # nearest mix by chromaticity (+ Floyd-Steinberg)
         for j in range(wb):
             want = np.clip(cell[i, j] + err_carry[i, j], 0, 1)
-            s = np.clip((T @ want) / np.maximum((T * T).sum(1), 1e-9), 0, 1)   # white sets brightness: best scale per mix
+            s = np.clip((T @ want) / np.maximum((T * T).sum(1), 1e-9), smin, 1)  # white sets brightness, but only down to smin
             e = ((lab(s[:, None] * T) - lab(want)) ** 2).sum(1)                 # perceptual error (CIELAB)
             k = int(e.argmin()); choice[i, j] = k
             if dither:

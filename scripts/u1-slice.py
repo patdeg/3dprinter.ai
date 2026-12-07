@@ -95,7 +95,7 @@ def main(argv):
             z.writestr("Metadata/model_settings.config", cfg)
             z.writestr("Metadata/project_settings.config", json.dumps(project))
         if keep3mf: shutil.copy(t + "/in.3mf", keep3mf)
-        subprocess.run([ORCA, "--slice", "0", "--outputdir", t, t + "/in.3mf"], capture_output=True, timeout=900)
+        subprocess.run([ORCA, "--slice", "0", "--outputdir", t, t + "/in.3mf"], capture_output=True, timeout=3600)  # big CMYW lithophanes take 15+ min
         if not pathlib.Path(t, "result.json").exists(): sys.exit("slicing failed: Orca wrote no result.json (crashed?)")
         result = json.loads(pathlib.Path(t, "result.json").read_text())
         if result.get("return_code") != 0: sys.exit("slicing failed: " + result.get("error_string", "?"))

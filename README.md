@@ -1,4 +1,4 @@
-# Mind-to-Matter: the new AI frontier to turn your ideas to physical objects
+# Mind-to-Matter: the new frontier to turn your ideas to physical objects with AI
 
 A small, honest toolkit that lets an AI coding agent take a request ("a 150% ornament with a name on it", "my photo as a colour lithophane") through modelling, slicing, upload, supervised printing and a record of what worked, on two real printers:
 

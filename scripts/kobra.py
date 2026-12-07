@@ -7,7 +7,7 @@ import aiohttp
 from anycubic_lan import AnycubicLanClient, handshake
 from anycubic_lan.models import ReportKind
 
-HOST = os.environ["KOBRA_HOST"]
+HOST = os.environ.get("KOBRA_HOST") or sys.exit("set KOBRA_HOST (see .env.example; load it with: set -a; . ./.env; set +a)")
 class K:                       # ReportKind has no 'file'/'video'; the client only reads .value
     def __init__(s, v): s.value = v
 
@@ -17,6 +17,8 @@ def env(kind, action, data):
 async def main(a):
     cmd = a[0] if a else "status"
     if cmd in ("start", "stop") and "--yes" not in a: sys.exit(f"{cmd} needs --yes")
+    files = [x for x in a[1:] if not x.startswith("--")]
+    if cmd in ("start", "upload") and not files: sys.exit(f"usage: kobra.py {cmd} FILE" + (" --yes" if cmd == "start" else ""))
     async with aiohttp.ClientSession() as s:
         info = await handshake(s, HOST)
     c = AnycubicLanClient(info)
@@ -44,7 +46,9 @@ async def main(a):
                     print(r["filename"], r["size"])
                 print(m.get("state"), m.get("code"))
         elif cmd == "start":
-            name = a[1]
+            name = files[0]
+            if "idle" not in str(st.status).lower() or (st.temperatures.nozzle or 0) <= 0:
+                sys.exit(f"refusing to start: status {st.status}, nozzle {st.temperatures.nozzle} (must be idle with a sane nozzle reading)")
             data = {"taskid": "-1", "filename": name, "filepath": "/", "filetype": 1, "file_key": "", "file_name": "",
                     "project_type": 1, "task_settings": {"ai_detect": 0, "camera_timelapse": 0},
                     "ams_settings": {"use_ams": False, "ams_box_mapping": []}}
@@ -57,14 +61,16 @@ async def main(a):
                 print(m.get("action"), m.get("state"), m.get("code"))
         elif cmd == "upload":      # same request that was verified by hand: curl -F gcode=@file <signed URL>
             url = c.state.file_upload_url
-            assert url, "printer reported no upload URL"
-            r = subprocess.run(["curl", "-s", "-m", "300", "-F", f"gcode=@{a[1]}", "--config", "-"],
+            assert url and url.startswith(f"http://{HOST}:") and not set(url) & set('"\\\n\r '), "unexpected upload URL from the printer"
+            r = subprocess.run(["curl", "-s", "-m", "300", "-F", f"gcode=@{files[0]}", "--config", "-"],
                                input=f'url = "{url}"\n', capture_output=True, text=True)   # URL via stdin: the token stays out of ps
             print(r.stdout)
+            if r.returncode: sys.exit(f"upload failed (curl exit {r.returncode})")
         elif cmd == "cam":
             send("video", "startCapture", {})
             await asyncio.sleep(4)
             url = c.state.camera_url
+            assert url and url.startswith(f"http://{HOST}"), "unexpected camera URL from the printer"
             out = a[1] if len(a) > 1 else "cam.jpg"
             r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", url, "-frames:v", "1", out], timeout=30)
             print("frame ->", out if r.returncode == 0 else f"failed ({r.returncode})")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One picture from the Snapmaker U1's built-in camera (stock firmware). usage: u1-snapshot.py out.jpg
 Turns the chamber light on for the picture, then puts it back.
-The picture shows the inside of the house/printer: do not save it into the shared 3D folder."""
+The picture can show the inside of your home: keep it out of git (the repo ignores *.jpg)."""
 import base64, http.client, json, os, socket, struct, sys, time, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from u1 import AUTH, BASE, HOST, get
@@ -32,11 +32,11 @@ def light(r, g, b, w):
     get("/printer/gcode/script?script=" + urllib.parse.quote(cmd), "POST")
 
 before = json.loads(get("/printer/objects/query?led%20cavity_led"))["result"]["status"]["led cavity_led"]["color_data"][0]
-light(1, 1, 1, 1)
-time.sleep(2)            # let the camera adjust its exposure
-wake()
 last = "none"
 try:
+    light(1, 1, 1, 1)
+    time.sleep(2)            # let the camera adjust its exposure
+    wake()
     for attempt in range(5):
         time.sleep(2)
         try:

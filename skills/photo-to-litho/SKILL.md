@@ -37,7 +37,7 @@ Fallback: Snapmaker Lab, Frame Style (coarser 0.8 mm colour, darkens with magent
 ### Calibrate once per filament set
 1. `scripts/litho.py --swatch calibration/` and print it (U1, about 50 min).
 2. Photograph it smooth side to the camera on the lit LED board, room dimmed, exposure and white balance locked;
-   print `color-reference.pdf` and photograph it with the same settings.
+   print `skills/photo-to-litho/color-reference.pdf` and photograph it with the same settings.
 3. `scripts/litho-calibrate.py swatch.jpg calibration/swatch.json lut.json --chart chart.jpg --debug check.png`;
    check that the red boxes sit inside the tiles. Then pass `--lut lut.json` to litho.py.
 

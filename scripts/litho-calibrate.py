@@ -7,7 +7,7 @@ SWATCH_PHOTO: smooth side to the camera, on the LED board, room dimmed, exposure
            Without it they are found as the extreme bright points (works when the lit swatch is the brightest thing in view).
 --chart: photo of color-reference.pdf with the same camera settings: its grey ramp linearises the camera.
 Each colour tile is divided by the plain-white tile (0,0,0): the camera's white balance cancels out."""
-import json, sys
+import json, os, sys, tempfile
 import numpy as np
 from PIL import Image, ImageOps
 
@@ -110,7 +110,7 @@ def selftest():
     off = -(-len(meta["mixes"]) // c) * c
     for k, hm in enumerate(meta["white_ramp_mm"]): put(off + k, board * 0.6 * np.exp(-k_true * (hm - meta["white_ramp_mm"][0])))
     srgb = np.where(im <= 0.0031308, im * 12.92, 1.055 * np.clip(im, 0, 1) ** (1 / 2.4) - 0.055)
-    path = "/tmp/litho-selftest.png"; Image.fromarray((srgb * 255).round().astype(np.uint8)).save(path)
+    path = os.path.join(tempfile.mkdtemp(), "litho-selftest.png"); Image.fromarray((srgb * 255).round().astype(np.uint8)).save(path)
     img = Image.fromarray((srgb * 255).round().astype(np.uint8))
     Wp, Hp = img.size; sq = [(pad, pad), (pad + w * ppm, pad), (pad + w * ppm, pad + h * ppm), (pad, pad + h * ppm)]
     tilt = [(sq[0][0] + 30, sq[0][1] + 10), (sq[1][0] - 5, sq[1][1] + 35), (sq[2][0] + 20, sq[2][1] - 15), (sq[3][0] - 10, sq[3][1] - 25)]

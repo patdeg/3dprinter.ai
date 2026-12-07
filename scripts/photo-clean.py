@@ -47,6 +47,7 @@ def main(a):
         sys.exit(f"error: {r['error']}")
     stem = os.path.splitext(src)[0]
     for i, img in enumerate(r.get("images", []), 1):
+        assert img.get("base64") or str(img.get("url", "")).startswith("https://"), "unexpected image URL"
         raw = base64.b64decode(img["base64"]) if img.get("base64") else urllib.request.urlopen(img["url"], timeout=60).read()
         out = f"{stem}-clean-{i}.png"
         open(out, "wb").write(raw)

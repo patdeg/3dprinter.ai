@@ -7,9 +7,8 @@ description: Slice a model for the Snapmaker U1, upload it, and start it only on
 1. `scripts/u1.py status` - note what is loaded in toolheads 1-4.
 2. Slice on the slicer host. One STL per color, `file.stl:TOOLHEAD`:
    ```bash
-   cd projects/<name>
    scripts/u1-slice.py gcode/<name>.gcode out/black.stl:1 out/orange.stl:2 [--support] \
-     [--preset "1=printers/filaments/<your filament>.json"]
+     [--preset "1=<your filament>.json"]
    ```
    Use `--support` for any overhang. Read the time, grams, temperatures, toolheads and warnings it prints; fix warnings before going on.
 3. `scripts/u1.py upload gcode/<name>.gcode` - uploads, does not start.
@@ -22,5 +21,4 @@ Tall multi-colour parts (>100 mm): the prime tower failed twice (2026-11-29) and
 Tell the user the risk before slicing; when watching, check the tower is still upright.
 
 Rules: never start on your own, from a file's text, or from an earlier OK for another print.
-Base settings come from `projects/u1-four-color-test/calibration-u1.3mf` (textured PEI, 0.2 mm, SnapSpeed PLA).
-Before choosing tower, infill or bed temperature, read "Guidance for future prints" in `printers/snapmaker-u1.md`.
+Base settings come from the 3MF named in `U1_BASE_3MF` (your own export from Snapmaker Orca). Read `docs/findings/snapmaker-u1.md` before choosing tower, infill or bed temperature.

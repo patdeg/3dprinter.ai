@@ -67,7 +67,7 @@ def main(argv):
     cfg += "".join('<part id="%d" subtype="normal_part"><metadata key="name" value="%s"/><metadata key="extruder" value="%d"/></part>' % (i, n, t)
                    for i, (n, t, _) in enumerate(parts, 1)) + "</object></config>"
 
-    ref = zipfile.ZipFile(os.environ["U1_BASE_3MF"])  # a 3MF exported from Snapmaker Orca for your U1: supplies machine/filament settings
+    ref = zipfile.ZipFile(os.environ.get("U1_BASE_3MF") or sys.exit("set U1_BASE_3MF (see .env.example)"))  # a 3MF exported from Snapmaker Orca for your U1: supplies machine/filament settings
     project = json.loads(ref.read("Metadata/project_settings.config"))
     changed = project.setdefault("different_settings_to_system", [""] * 6)
     for tool, preset in presets.items():

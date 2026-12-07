@@ -204,8 +204,7 @@ def main(a):
         lut = a[a.index("--lut") + 1] if "--lut" in a else None
         img = Image.open(src).convert("RGB").resize((round(w_mm / VX), round(h_mm / VX)), Image.LANCZOS)
         cmy, top, Tpix, s, wk, hmm = solve(np.asarray(img, np.float64) / 255, grid, lut, "--dither" in a)
-        if "--preview" in a or True:
-            preview(Tpix, s, wk, top).save(f"{outdir}/preview.png")
+        preview(Tpix, s, wk, top).save(f"{outdir}/preview.png")
     bed = "--swatch" in a or "--bed-view" in a
     L = labels(cmy, top, round(BORDER / VX), bed)
     assert L.shape[2] == round(MAX / LH) and set(np.unique(L)) <= {0, 1, 2, 3, 4}

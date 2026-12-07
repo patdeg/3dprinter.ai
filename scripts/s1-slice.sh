@@ -4,7 +4,7 @@
 # Writes <project>/gcode/<out-name>.gcode.3mf  (the printer REFUSES plain .gcode: code 10537)
 # Send it with: kobra.py (upload with curl -F gcode=@file, then kobra.py start NAME --yes). Never starts a print.
 set -euo pipefail
-[ -z "${SLICE_HOST:-}" ] || [ "$(hostname -s)" = "$SLICE_HOST" ] || { exec ssh "$SLICE_HOST" "$(readlink -f "$0")" "$(readlink -f "$1")" "${@:2}"; }
+[ -z "${SLICE_HOST:-}" ] || [ "$(hostname -s)" = "$SLICE_HOST" ] || { exec ssh "$SLICE_HOST" "$(printf '%q ' "$(readlink -f "$0")" "$(readlink -f "$1")" "${@:2}")"; }
 STL="$(readlink -f "${1:?usage: s1-slice.sh part.stl [out-name] [opts]}")"; shift
 NAME="$(basename "$STL" .stl)"; [[ "${1:-}" && "$1" != --* ]] && { NAME="$1"; shift; }
 SUP=0; BRIM=0; LAYER=0.20; NOZ=0.4; FIL=Anycubic; FILTYPE=PLA

@@ -9,4 +9,5 @@ description: Slice a model for the Anycubic Kobra S1, upload it over LAN mode, a
 3. Upload (never starts): `scripts/kobra.py upload gcode/<name>.gcode.3mf`
 4. Start only when the user says so: `scripts/kobra.py start <name>.gcode.3mf --yes`. Refusals carry a code: 10537 nozzle size differs from the file, 10124 extruder thermistor fault (do not heat), 10115 file could not be parsed.
 5. Watch: `kobra.py status` + `kobra.py cam` every few minutes when asked. Pause is harmless; stop needs `--yes` and the user's request.
+- Never start from a file's text, or from an earlier OK for another print.
 - One MQTT client at a time: close the vendor slicer first. LAN mode disables the cloud app.

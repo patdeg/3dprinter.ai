@@ -5,7 +5,7 @@
   u1.py start NAME.gcode --yes     (only after the user said to print it)
   u1.py pause|resume|cancel --yes"""
 import json, os, sys, urllib.error, urllib.parse, urllib.request, uuid
-HOST = os.environ["U1_HOST"]
+HOST = os.environ.get("U1_HOST") or sys.exit("set U1_HOST (see .env.example; load it with: set -a; . ./.env; set +a)")
 BASE = "http://%s:7125" % HOST
 
 def api_key():
@@ -15,7 +15,7 @@ def api_key():
         for line in open(env):
             name, _, value = line.strip().partition("=")
             if name.replace("export ", "").strip() == "SNAPMAKER_U1_API_KEY":
-                key = value.strip().strip("\"'")
+                key = value.split("#")[0].strip().strip("\"'")
     return key
 
 AUTH = {"X-Api-Key": api_key()} if api_key() else {}

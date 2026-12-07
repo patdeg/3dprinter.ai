@@ -11,7 +11,7 @@ The point is the loop and the guard rails, not the scripts:
 
 1. **Plain files, plain commands.** Every verb is a script that prints what it did. No daemon.
 2. **The AI proposes, you start.** Upload is free; `start` and `stop` need `--yes` and your word. Rules live in `AGENTS.md`/`CLAUDE.md`.
-3. **Look before heating.** Check temperatures and a camera frame first. A -65 C nozzle reading was a real fault that a blind start would have run into.
+3. **Look before heating.** Check temperatures and a camera frame first, and keep checking while it prints: status numbers can look perfect while nothing is being printed.
 4. **Write down what the hardware taught you** (`docs/findings/`): the S1 refuses plain gcode, the upload field must be called `gcode`, the camera needs a start command.
 
 ## Use it

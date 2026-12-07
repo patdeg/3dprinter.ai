@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """In-house colour lithophane generator (CMY + white, backlit). Writes one STL per filament, aligned.
-  litho.py IMAGE OUTDIR [--landscape] [--grid 0.5] [--lut lut.json] [--dither] [--preview]
+  litho.py IMAGE OUTDIR [--landscape] [--grid 0.5] [--lut lut.json] [--dither] [--preview] [--bed-view]
   litho.py --swatch OUTDIR                      calibration swatch with every C/M/Y layer mix
-Stack, from the bed (= viewing side, smooth face) up:
+Viewed from the relief side (LEDs behind the smooth bed face): the white relief in front blurs dither and grid into smooth
+tones, and print 1 looked clearly better that way. --bed-view mirrors the image to be read from the smooth face instead
+(sharper, more saturated, grainier). The swatch is always read from the smooth face.
+Stack, from the bed (smooth face) up:
   0 .. FRONT          white skin (diffuses, hides layer seams)
   FRONT .. FRONT+N*LH  colour band: each column holds c+m+y <= N layers (cyan, then magenta, then yellow), white fills the rest
   .. up to MAX        white heightmap facing the LEDs: thicker = darker (brightness detail on a 0.25 mm grid)
@@ -85,7 +88,7 @@ def solve(img, grid, lut_path, dither):
     return cmy, top, Tpix, s, wk, FRONT + N * LH + back
 
 
-def labels(cmy, top, border_px):
+def labels(cmy, top, border_px, bed_view=False):
     """Voxel grid (X,Y,Z) of material ids 0 empty, 1 C, 2 M, 3 Y, 4 W; image row 0 = top of picture (max Y)."""
     H, W = top.shape; f, n = round(FRONT / LH), N
     zmax = round(MAX / LH)
@@ -99,7 +102,7 @@ def labels(cmy, top, border_px):
     core[(z >= f + c) & (z < f + c + m)] = 2
     core[(z >= f + c + m) & (z < f + c + m + y)] = 3
     core[z >= t] = 0
-    core = core[::-1, ::-1]                                                  # picture top at +Y, mirrored: read from the bed side
+    core = core[::-1, ::-1] if bed_view else core[:, ::-1]                   # picture top at +Y; X mirrored only to read from the bed
     L[border_px:border_px + W, border_px:border_px + H] = core
     return L
 
@@ -125,6 +128,7 @@ def write_stl(path, L, mat, sx, sz, extra=None):
             q[:, 1, u] += runs; q[:, 2, u] += runs; q[:, 2, v] += 1; q[:, 3, v] += 1
             if (sgn > 0) != ((v - u) % 3 == 1): q = q[:, ::-1]               # outward winding
             tris.append(q[:, [0, 1, 2]]); tris.append(q[:, [0, 2, 3]])
+    if not tris: return 0                                                # filament unused by this image: no file
     t = np.concatenate(tris) * np.array([sx, sx, sz])
     if extra is not None: t = np.concatenate([t, extra])
     nrm = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
@@ -135,11 +139,11 @@ def write_stl(path, L, mat, sx, sz, extra=None):
     return len(t)
 
 
-def heightfield(hmm, border_px):
+def heightfield(hmm, border_px, bed_view=False):
     """Closed solid from the top of the colour band (z0) to a smooth surface hmm (mm, per pixel); border at MAX.
     Smooth heights slice into clean contours (voxel steps would give jagged outlines on every layer)."""
     z0 = FRONT + N * LH
-    h = np.pad(hmm.T[::-1, ::-1], border_px, constant_values=MAX)         # (X,Y), top at +Y, mirrored like labels()
+    h = np.pad(hmm.T[::-1, ::-1] if bed_view else hmm.T[:, ::-1], border_px, constant_values=MAX)   # oriented like labels()
     hp = np.pad(h, 1, mode="edge")
     node = (hp[:-1, :-1] + hp[1:, :-1] + hp[:-1, 1:] + hp[1:, 1:]) / 4     # heights at pixel corners
     X, Y = node.shape
@@ -201,12 +205,13 @@ def main(a):
         cmy, top, Tpix, s, wk, hmm = solve(np.asarray(img, np.float64) / 255, grid, lut, "--dither" in a)
         if "--preview" in a or True:
             preview(Tpix, s, wk, top).save(f"{outdir}/preview.png")
-    L = labels(cmy, top, round(BORDER / VX))
+    bed = "--swatch" in a or "--bed-view" in a
+    L = labels(cmy, top, round(BORDER / VX), bed)
     assert L.shape[2] == round(MAX / LH) and set(np.unique(L)) <= {0, 1, 2, 3, 4}
     extra = None
     if "--swatch" not in a:                                                  # smooth white back above the colour band
         L = L[:, :, :round((FRONT + N * LH) / LH)]
-        extra = heightfield(hmm, round(BORDER / VX))
+        extra = heightfield(hmm, round(BORDER / VX), bed)
     for i, name in enumerate(MATS, 1):
         n = write_stl(f"{outdir}/{name}.stl", L, i, VX, LH, extra if name == "white" else None)
         print(f"{name:8s} {n:8d} triangles -> {outdir}/{name}.stl")

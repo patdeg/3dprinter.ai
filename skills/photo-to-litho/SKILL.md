@@ -29,7 +29,8 @@ retry with a sharper `--extra`, or skip cleaning.
 ## 4. Generate (in-house)
 `scripts/litho.py photo-litho.png out/<name> --grid 0.6 --dither [--lut lut.json] [--landscape]` writes
 cyan/magenta/yellow/white STLs (108 x 144 mm panel, up to 2.6 mm) and `preview.png`. Show the preview first.
-The print is viewed from its **smooth bed side** (the image is mirrored in the model on purpose).
+View it from the **relief side**, LEDs behind the smooth face: the white relief in front smooths the dither (print 2
+looked far better that way). `--bed-view` mirrors it for the smooth face: sharper but grainy and harsh.
 Dithering gives better colour but roughly doubles print time (0.6 mm grid: about 6 h vs 3.5 h).
 Fallback: Snapmaker Lab, Frame Style (coarser 0.8 mm colour, darkens with magenta).
 
@@ -48,6 +49,6 @@ Fallback: Snapmaker Lab, Frame Style (coarser 0.8 mm colour, darkens with magent
 (`u1-print` skill). The frame is a separate print (S1 or U1), upright with supports and a brim.
 
 ## 6. Look under light, then note
-- Look at the **front**: text in the photo must read correctly. A mirrored image means you are looking at the back.
+- Look at the **relief side** (or the smooth side for `--bed-view`): text must read correctly.
 - Hot spots from bare LEDs: add a diffuser sheet or air gap, dim the board.
 - Record in `projects/<name>/notes.md`: photo, crop, prep settings, generator settings, print time, what looked wrong.

@@ -50,7 +50,7 @@ def upload(path):
         assert name not in [f["path"] for f in listed], "that name is already on the printer and a print is running"
     b = uuid.uuid4().hex
     body = (b'--' + b.encode() + b'\r\nContent-Disposition: form-data; name="root"\r\n\r\ngcodes\r\n--' + b.encode()
-            + b'\r\nContent-Disposition: form-data; name="file"; filename="' + name.encode() + b'"\r\n\r\n'
+            + b'\r\nContent-Disposition: form-data; name="file"; filename="' + name.replace('"', "_").replace("\r", "_").replace("\n", "_").encode() + b'"\r\n\r\n'
             + open(path, "rb").read() + b'\r\n--' + b.encode() + b'--\r\n')
     r = json.loads(get("/server/files/upload", "POST", body, {"Content-Type": "multipart/form-data; boundary=" + b}, 600))
     assert not r.get("print_started"), "printer says it STARTED: check it now"

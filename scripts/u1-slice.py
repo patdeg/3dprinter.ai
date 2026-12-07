@@ -5,6 +5,7 @@
 Parts keep their relative positions (one multi-colour object) and are centred on the bed.
 --copies N places N instances of that object in a centred grid, GAP mm apart (3MF instancing: the mesh is stored once).
 Base printer/filament settings: the 3MF named by $U1_BASE_3MF."""
+from xml.sax.saxutils import quoteattr
 import json, math, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ORCA = os.path.expanduser("~/.local/opt/3d/orcaslicer/orcaslicer.AppImage")
@@ -62,9 +63,9 @@ def main(argv):
              + "".join('<component objectid="%d"/>' % i for i in range(1, len(parts) + 1))
              + '</components></object></resources><build>'
              + "".join('<item objectid="99" transform="1 0 0 0 1 0 0 0 1 %f %f %f" printable="1"/>' % m for m in moves) + '</build></model>')
-    cfg = '<?xml version="1.0" encoding="UTF-8"?><config><object id="99"><metadata key="name" value="%s"/><metadata key="extruder" value="%d"/>' % (out.stem, parts[0][1])
+    cfg = '<?xml version="1.0" encoding="UTF-8"?><config><object id="99"><metadata key="name" value=%s/><metadata key="extruder" value="%d"/>' % (quoteattr(out.stem), parts[0][1])
     if support: cfg += '<metadata key="enable_support" value="1"/><metadata key="support_type" value="tree(auto)"/>'
-    cfg += "".join('<part id="%d" subtype="normal_part"><metadata key="name" value="%s"/><metadata key="extruder" value="%d"/></part>' % (i, n, t)
+    cfg += "".join('<part id="%d" subtype="normal_part"><metadata key="name" value=%s/><metadata key="extruder" value="%d"/></part>' % (i, quoteattr(n), t)
                    for i, (n, t, _) in enumerate(parts, 1)) + "</object></config>"
 
     ref = zipfile.ZipFile(os.environ.get("U1_BASE_3MF") or sys.exit("set U1_BASE_3MF (see .env.example)"))  # a 3MF exported from Snapmaker Orca for your U1: supplies machine/filament settings
@@ -95,6 +96,7 @@ def main(argv):
             z.writestr("Metadata/project_settings.config", json.dumps(project))
         if keep3mf: shutil.copy(t + "/in.3mf", keep3mf)
         subprocess.run([ORCA, "--slice", "0", "--outputdir", t, t + "/in.3mf"], capture_output=True, timeout=900)
+        if not pathlib.Path(t, "result.json").exists(): sys.exit("slicing failed: Orca wrote no result.json (crashed?)")
         result = json.loads(pathlib.Path(t, "result.json").read_text())
         if result.get("return_code") != 0: sys.exit("slicing failed: " + result.get("error_string", "?"))
         warn = [p.get("warning_message") for p in result.get("sliced_plates", []) if p.get("warning_message")]

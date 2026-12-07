@@ -10,7 +10,7 @@ A small, honest toolkit that lets an AI coding agent take a request ("a 150% orn
 The point is the loop and the guard rails, not the scripts:
 
 1. **Plain files, plain commands.** Every verb is a script that prints what it did. No daemon.
-2. **The AI proposes, you start.** Upload is free; `start` and `stop` need `--yes` and your word. Rules live in `AGENTS.md`/`CLAUDE.md`.
+2. **The AI proposes, you start.** Upload is free; `start` and `stop` need `--yes` and your word. `--yes` is a speed bump, not a lock: any agent can type it, so the repo ships a Claude Code setting (`.claude/settings.json`) that makes it ask you first. Rules live in `AGENTS.md`/`CLAUDE.md`.
 3. **Look before heating.** Check temperatures and a camera frame first, and keep checking while it prints: status numbers can look perfect while nothing is being printed.
 4. **Write down what the hardware taught you** (`docs/findings/`): the S1 refuses plain gcode, the upload field must be called `gcode`, the camera needs a start command.
 

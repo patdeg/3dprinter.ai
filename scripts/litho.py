@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """In-house colour lithophane generator (CMY + white, backlit). Writes one STL per filament, aligned.
-  litho.py IMAGE OUTDIR [--landscape] [--grid 0.5] [--lut lut.json] [--dither [0-1]] [--size WxH] [--preview] [--bed-view]
+  litho.py IMAGE OUTDIR [--landscape] [--grid 0.5] [--lut lut.json] [--dither [0-1]] [--size WxH] [--chroma 0.3] [--relief-blur 0.5] [--preview] [--bed-view]
   litho.py --swatch OUTDIR                      calibration swatch with every C/M/Y layer mix
 Viewed from the relief side (LEDs behind the smooth bed face): the white relief in front blurs dither and grid into smooth
 tones, and print 1 looked clearly better that way. --bed-view mirrors the image to be read from the smooth face instead
@@ -55,7 +55,17 @@ def load_lut(path):
     return d["white_k"], {tuple(int(v) for v in k.split(",")): np.array(v) for k, v in d["mixes"].items()}
 
 
-def solve(img, grid, lut_path, dither):
+def blur(x, sig):
+    """Gaussian blur of a 2-D array, sigma in pixels, edges held."""
+    if sig <= 0: return x
+    r = int(3 * sig); k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sig * sig)); k /= k.sum()
+    for ax in (0, 1):
+        xp = np.pad(x, [(r, r) if a == ax else (0, 0) for a in (0, 1)], mode="edge")
+        x = sum(k[i] * np.take(xp, range(i, i + x.shape[ax]), axis=ax) for i in range(2 * r + 1))
+    return x
+
+
+def solve(img, grid, lut_path, dither, chroma=1.0, relief_sigma=0.0):
     """img: float sRGB (H,W,3) at VX per pixel. Returns per-voxel-column c,m,y layer counts and white top (layers).
     dither: Floyd-Steinberg error weight (0 off, 1 full); below 1 keeps neighbours from jumping between extremes."""
     wk, lut = load_lut(lut_path)
@@ -71,7 +81,7 @@ def solve(img, grid, lut_path, dither):
         for j in range(wb):
             want = np.clip(cell[i, j] + err_carry[i, j], 0, 1)
             s = np.clip((T @ want) / np.maximum((T * T).sum(1), 1e-9), smin, 1)  # white sets brightness, but only down to smin
-            e = ((lab(s[:, None] * T) - lab(want)) ** 2).sum(1)                 # perceptual error (CIELAB)
+            e = ((lab(s[:, None] * T) - lab(want)) ** 2 * (1, chroma, chroma)).sum(1)  # CIELAB error; chroma<1 trades hue for smooth tone
             k = int(e.argmin()); choice[i, j] = k
             if dither:
                 d = (want - s[k] * T[k]) * dither
@@ -86,6 +96,7 @@ def solve(img, grid, lut_path, dither):
     lum = lambda x: x @ np.array([0.2126, 0.7152, 0.0722])
     s = np.clip(lum(lin) / np.maximum(lum(Tpix), 1e-4), 1e-3, 1)            # brightness left for the white to set
     back = MIN_WHITE_BACK + np.clip(-np.log(s) / wk, 0, MAX - FRONT - N * LH - MIN_WHITE_BACK)
+    back = blur(back, relief_sigma / VX)                                    # per-dot bumps in the relief show as pebbly texture
     top = np.round((FRONT + N * LH + back) / LH).astype(int)                # total height in layers (preview, swatch)
     return cmy, top, Tpix, s, wk, FRONT + N * LH + back
 
@@ -206,7 +217,8 @@ def main(a):
         lut = a[a.index("--lut") + 1] if "--lut" in a else None
         img = Image.open(src).convert("RGB").resize((round(w_mm / VX), round(h_mm / VX)), Image.LANCZOS)
         dither = float(a[a.index("--dither") + 1]) if "--dither" in a and a.index("--dither") + 1 < len(a) and not a[a.index("--dither") + 1].startswith("-") else float("--dither" in a)
-        cmy, top, Tpix, s, wk, hmm = solve(np.asarray(img, np.float64) / 255, grid, lut, dither)
+        opt = lambda k, d: float(a[a.index(k) + 1]) if k in a else d
+        cmy, top, Tpix, s, wk, hmm = solve(np.asarray(img, np.float64) / 255, grid, lut, dither, opt("--chroma", 1.0), opt("--relief-blur", 0.0))
         preview(Tpix, s, wk, top).save(f"{outdir}/preview.png")
     bed = "--swatch" in a or "--bed-view" in a
     L = labels(cmy, top, round(BORDER / VX), bed)
